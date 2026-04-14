@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Advanced Audio Player</title>
+
+<style>
+  body {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #0f0f1a, #240046);
+    color: white;
+  }
+
+  .card {
+    text-align: center;
+    padding: 40px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 0 40px rgba(0,0,0,0.6);
+  }
+
+  h1 {
+    margin-bottom: 30px;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+  }
+
+  button {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    border: none;
+    font-size: 20px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+    color: white;
+  }
+
+  /* Different colors */
+  .btn1 { background: #ff006e; }
+  .btn2 { background: #3a86ff; }
+  .btn3 { background: #06d6a0; }
+
+  button:hover {
+    transform: scale(1.15);
+  }
+
+  button.active {
+    box-shadow: 0 0 25px white;
+  }
+
+  /* Frequency number */
+  #freqValue {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    font-size: 18px;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 10px 15px;
+    border-radius: 10px;
+  }
+
+  /* Visualizer */
+  #visualizer {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 300px;
+    height: 120px;
+  }
+</style>
+</head>
+
+<body>
+
+<div class="card">
+  <h1>🎧 Smart Audio Player</h1>
+
+  <div class="buttons">
+    <button class="btn1" onclick="playAudio(1)">1</button>
+    <button class="btn2" onclick="playAudio(2)">2</button>
+    <button class="btn3" onclick="playAudio(3)">3</button>
+  </div>
+
+  <audio id="audio1" src="gehra_hua_tu_meri_jann.mp3"></audio>
+  <audio id="audio2" src="rehman_dakait_akshay_k.mp3"></audio>
+  <audio id="audio3" src="naal_nachna_2.mp3"></audio>
+</div>
+
+<div id="freqValue">Freq: 0 Hz</div>
+<canvas id="visualizer"></canvas>
+
+<script>
+  const audios = [
+    document.getElementById("audio1"),
+    document.getElementById("audio2"),
+    document.getElementById("audio3")
+  ];
+
+  const buttons = document.querySelectorAll("button");
+
+  const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  const analyser = audioContext.createAnalyser();
+  analyser.fftSize = 128;
+
+  const canvas = document.getElementById("visualizer");
+  const ctx = canvas.getContext("2d");
+
+  const freqDisplay = document.getElementById("freqValue");
+
+  // Create sources once ✅
+  const sources = audios.map(audio => {
+    const src = audioContext.createMediaElementSource(audio);
+    src.connect(analyser);
+    return src;
+  });
+
+  analyser.connect(audioContext.destination);
+
+  function playAudio(index) {
+    audioContext.resume();
+
+    const selectedAudio = audios[index - 1];
+    const btn = buttons[index - 1];
+
+    // Toggle
+    if (!selectedAudio.paused) {
+      selectedAudio.pause();
+      btn.classList.remove("active");
+      return;
+    }
+
+    // Stop others
+    audios.forEach((audio, i) => {
+      if (i !== index - 1) {
+        audio.pause();
+        audio.currentTime = 0;
+        buttons[i].classList.remove("active");
+      }
+    });
+
+    selectedAudio.play();
+    btn.classList.add("active");
+
+    visualize();
+  }
+
+  function visualize() {
+    const bufferLength = analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+
+    function draw() {
+      requestAnimationFrame(draw);
+
+      analyser.getByteFrequencyData(dataArray);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      let barWidth = canvas.width / bufferLength;
+      let x = 0;
+
+      let maxFreq = 0;
+
+      for (let i = 0; i < bufferLength; i++) {
+        let barHeight = dataArray[i];
+
+        if (barHeight > maxFreq) maxFreq = barHeight;
+
+        ctx.fillStyle = `hsl(${barHeight * 2}, 100%, 60%)`;
+        ctx.fillRect(x, canvas.height - barHeight, barWidth - 2, barHeight);
+
+        x += barWidth;
+      }
+
+      // Convert to approximate Hz
+      let nyquist = audioContext.sampleRate / 2;
+      let freq = (maxFreq / 255) * nyquist;
+
+      freqDisplay.innerText = "Freq: " + Math.round(freq) + " Hz";
+    }
+
+    draw();
+  }
+</script>
+
+</body>
+</html>
